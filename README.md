@@ -122,6 +122,26 @@ fairkit audit predictions.csv --y-true label --y-pred prediction --group demogra
 
 When `--strict` is set, `fairkit audit` exits with status code `1` if `result.passed` is `False`.
 
+### Embedding Bias CLI (`audit-embeddings`)
+
+Run a WEAT permutation audit directly on `.json` (word-to-vector map) or `.txt`/`.vec` (word2vec/GloVe text format) embeddings:
+
+```bash
+fairkit audit-embeddings embeddings.json \
+  --target-x "engineer,scientist,architect,developer" \
+  --target-y "nurse,teacher,counselor,librarian" \
+  --attr-a "he,man,brother" \
+  --attr-b "she,woman,sister" \
+  --test-name "Career-Family WEAT" \
+  --n-permutations 1000 \
+  --max-abs-effect-size 0.80 \
+  --md-out MODEL_CARD.md \
+  --html-out audit_report.html \
+  --strict
+```
+
+Word-list arguments (`--target-x`, `--target-y`, `--attr-a`, `--attr-b`) also accept paths to newline-delimited `.txt` files (e.g. `--target-x @target_x.txt`).
+
 ## Development & Testing
 
 ```bash
