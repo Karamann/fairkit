@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fairkit"
+version = "0.1.0"
+description = "Local-first, zero-telemetry ML fairness auditing, WEAT embedding bias testing, and automated Model Card generation."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Nick Karamaniolas", email = "karamaniolasnick@gmail.com" },
+]
+keywords = [
+  "fairness",
+  "machine-learning",
+  "model-card",
+  "weat",
+  "bias-detection",
+  "ai-ethics",
+  "mlops",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "numpy>=1.24",
+  "scikit-learn>=1.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/karamann/fairkit"
+Repository = "https://github.com/karamann/fairkit"
+Issues = "https://github.com/karamann/fairkit/issues"
+Changelog = "https://github.com/karamann/fairkit/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7.4",
+  "ruff>=0.4",
+]
+
+[project.scripts]
+fairkit = "fairkit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["fairkit*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
