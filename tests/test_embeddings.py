@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from fairkit.cli import main as cli_main
 from fairkit.embeddings import EmbeddingAuditResult, audit_embeddings
 from fairkit.report import export_html, export_markdown, render_markdown
 from fairkit.tabular import audit_classifier
@@ -202,3 +203,142 @@ def test_combined_tabular_and_embedding_reports(tmp_path: Path) -> None:
     assert "&lt;img src=x onerror=alert(1)&gt;" in html_text
     assert "<img src=x" not in html_text
     assert "OVERALL FAILED" in html_text
+
+
+def test_cli_audit_embeddings_json_and_strict(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exercise CLI audit-embeddings with JSON embeddings, reports, and --strict."""
+    emb_path = tmp_path / "embeddings.json"
+    serializable = {word: vec.tolist() for word, vec in _biased_embeddings().items()}
+    emb_path.write_text(json.dumps(serializable), encoding="utf-8")
+
+    md_out = tmp_path / "WEAT_CARD.md"
+    html_out = tmp_path / "weat_report.html"
+
+    exit_code = cli_main(
+        [
+            "audit-embeddings",
+            str(emb_path),
+            "--target-x",
+            "engineer,scientist,architect,developer",
+            "--target-y",
+            "nurse,teacher,counselor,librarian",
+            "--attr-a",
+            "he,man,brother",
+            "--attr-b",
+            "she,woman,sister",
+            "--test-name",
+            "Career-Family WEAT",
+            "--n-permutations",
+            "200",
+            "--md-out",
+            str(md_out),
+            "--html-out",
+            str(html_out),
+            "--json",
+            "--strict",
+        ]
+    )
+    assert exit_code == 1
+    parsed = json.loads(capsys.readouterr().out)
+    assert parsed["test_name"] == "Career-Family WEAT"
+    assert parsed["passed"] is False
+    assert parsed["effect_size_d"] > 1.5
+    assert md_out.is_file()
+    assert html_out.is_file()
+
+    # Non-strict mode returns 0
+    non_strict = cli_main(
+        [
+            "audit-embeddings",
+            str(emb_path),
+            "--target-x",
+            "engineer,scientist",
+            "--target-y",
+            "nurse,teacher",
+            "--attr-a",
+            "he,man",
+            "--attr-b",
+            "she,woman",
+            "--n-permutations",
+            "100",
+        ]
+    )
+    assert non_strict == 0
+
+
+def test_cli_audit_embeddings_text_vectors_and_word_files(tmp_path: Path) -> None:
+    """Support word2vec/GloVe text files, @word-list files, and clean error exit codes."""
+    vec_path = tmp_path / "vectors.txt"
+    emb = _biased_embeddings()
+    lines = [f"{len(emb)} 3"]
+    for word, vec in emb.items():
+        coords = " ".join(f"{x:.4f}" for x in vec)
+        lines.append(f"{word} {coords}")
+    vec_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    tx_file = tmp_path / "target_x.txt"
+    tx_file.write_text("# Target X terms\nengineer\nscientist\n", encoding="utf-8")
+    ty_file = tmp_path / "target_y.txt"
+    ty_file.write_text("nurse\nteacher\n", encoding="utf-8")
+
+    pass_code = cli_main(
+        [
+            "audit-embeddings",
+            str(vec_path),
+            "--target-x",
+            f"@{tx_file}",
+            "--target-y",
+            str(ty_file),
+            "--attr-a",
+            "he,man",
+            "--attr-b",
+            "she,woman",
+            "--max-abs-effect-size",
+            "2.5",
+            "--n-permutations",
+            "50",
+            "--strict",
+        ]
+    )
+    assert pass_code == 0
+
+    bad_ext = tmp_path / "vectors.bin"
+    bad_ext.write_text("bad", encoding="utf-8")
+    assert (
+        cli_main(
+            [
+                "audit-embeddings",
+                str(bad_ext),
+                "--target-x",
+                "engineer",
+                "--target-y",
+                "nurse",
+                "--attr-a",
+                "he",
+                "--attr-b",
+                "she",
+            ]
+        )
+        == 2
+    )
+
+    assert (
+        cli_main(
+            [
+                "audit-embeddings",
+                str(vec_path),
+                "--target-x",
+                f"@{tmp_path / 'missing.txt'}",
+                "--target-y",
+                "nurse",
+                "--attr-a",
+                "he",
+                "--attr-b",
+                "she",
+            ]
+        )
+        == 2
+    )
